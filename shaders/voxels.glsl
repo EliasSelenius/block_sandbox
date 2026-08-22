@@ -323,16 +323,6 @@ out IO_Data vert_output;
 
 layout (location = 0) in vec3 a_Pos;
 
-vec4 screen_covering_quad(uint vert_id) {
-    vec2 positions[] = vec2[](
-        vec2(-1, -1), vec2(1, -1), vec2(-1, 1),
-        vec2(1, -1), vec2(1, 1), vec2(-1, 1)
-    );
-
-    vec2 pos = positions[vert_id];
-    return vec4(pos, 0.0, 1.0);
-}
-
 void main() {
     vec3 pos = vec3(u_chunk_coord) * Chunk_Size + vec3(Chunk_Size/2.0 - 0.5);
 
@@ -354,6 +344,8 @@ vec3 g_sun_world_dir;
 
 float metallic  = 0.1;
 float roughness = 0.1;
+
+// layout(depth_greater) out float gl_FragDepth;
 
 vec3 brdf(HitInfo hit, vec3 R) {
     Material mat;
