@@ -324,12 +324,11 @@ out IO_Data vert_output;
 layout (location = 0) in vec3 a_Pos;
 
 void main() {
-    vec3 pos = vec3(u_chunk_coord) * Chunk_Size + vec3(Chunk_Size/2.0 - 0.5);
+    // vec3 pos = vec3(u_chunk_coord) * Chunk_Size + vec3(Chunk_Size/2.0 - 0.5);
+    // gl_Position = camera.projection * camera.view * vec4(pos + a_Pos*Chunk_Size/2.0, 1.0);
+    // vert_output.ndc = gl_Position.xy;
 
-    gl_Position = camera.projection * camera.view * vec4(pos + a_Pos*Chunk_Size/2.0, 1.0);
-
-    // gl_Position = screen_covering_quad(gl_VertexID);
-    vert_output.ndc = gl_Position.xy;
+    gl_Position = screen_covering_quad(gl_VertexID);
 }
 #endif
 
@@ -432,22 +431,23 @@ void main() {
     vec3 ray_origin = u_camera_world_pos;
     vec3 ray = camera_ray(ndc);
 
-    vec3 center = u_chunk_coord * Chunk_Size + vec3(Chunk_Size/2.0 - 0.5);
-    vec3 l = center - vec3(Chunk_Size*0.5);
-    vec3 h = center + vec3(Chunk_Size*0.5);
-    vec3 o = ray_origin;
-    vec3 d = ray;
-    vec2 inter = ray_aabb_intersects(o, d, l, h);
+    // vec3 center = u_chunk_coord * Chunk_Size + vec3(Chunk_Size/2.0 - 0.5);
+    // vec3 l = center - vec3(Chunk_Size*0.5);
+    // vec3 h = center + vec3(Chunk_Size*0.5);
+    // vec3 o = ray_origin;
+    // vec3 d = ray;
+    // vec2 inter = ray_aabb_intersects(o, d, l, h);
 
-    if (inter.x >= inter.y) discard;
+    // // if (inter.x >= inter.y) discard;
 
-    float max_dist = inter.y;
-    if (inter.x > 0) {
-        ray_origin = o + d*inter.x;
-        max_dist = inter.y - inter.x;
-    }
+    // float max_dist = inter.y;
+    // if (inter.x > 0) {
+    //     ray_origin = o + d*inter.x;
+    //     max_dist = inter.y - inter.x;
+    // }
 
-    HitInfo hit = raycast(ray_origin, ray, max_dist+0.1);
+    // HitInfo hit = raycast(ray_origin, ray, max_dist+0.1);
+    HitInfo hit = raycast(ray_origin, ray, Infinity);
     if (hit.block_id == 0) discard;
 
     vec3 R = normalize(u_camera_world_pos - hit.hit_pos);

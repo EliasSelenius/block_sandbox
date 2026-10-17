@@ -21,7 +21,7 @@ Player player = {
         max_speed   = 4.0,
         acc_time    = 0.1,
         jump_height = 1.2,
-        jump_time   = 0.8
+        jump_time   = 0.5
     }
 };
 
