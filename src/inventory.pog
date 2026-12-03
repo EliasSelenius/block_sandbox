@@ -509,7 +509,7 @@ void draw_inventory(float dt) {
 
         if !hover and !did_craft and mouse_pressed(MouseButton.Left) {
             update_matrices(*world_cam);
-            let o = world_cam.transform.position;
+            let o = world_cam.tr.position;
             let d = camera_ray(world_cam, Input.mouse_pos);
 
             spawn_item(o,d*4, @select.item, 3);

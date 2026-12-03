@@ -167,7 +167,7 @@ bool is_hit(HitInfo hit) {
     return hit.block_id != 0;
 }
 
-HitInfo select_hitinfo(HitInfo hit1, HitInfo hit2) {
+HitInfo closest_hit(HitInfo hit1, HitInfo hit2) {
     if (!is_hit(hit1)) return hit2;
     if (!is_hit(hit2)) return hit1;
 
@@ -231,7 +231,7 @@ HitInfo raycast_plane(ivec3 coord, int block_id, vec2 dists, vec3 o, vec3 d, vec
 
 HitInfo raycast(vec3 o, vec3 d, float max_dist) {
     Voxel_Traversal_State state = start_traversal(o, d);
-    for (int i = 0; i < Chunk_Size*3; i++) {
+    for (int i = 0; i < Chunk_Size*2; i++) {
         ivec3 prev_coord = state.coord;
         state = traverse(state);
 
@@ -261,7 +261,7 @@ HitInfo raycast(vec3 o, vec3 d, float max_dist) {
                 vec3 n2 = normalize(vec3(1,0,-1));
                 HitInfo h1 = raycast_plane(state.coord, block_id, dists, o,d, n1);
                 HitInfo h2 = raycast_plane(state.coord, block_id, dists, o,d, n2);
-                HitInfo new_hit = select_hitinfo(h1, h2);
+                HitInfo new_hit = closest_hit(h1, h2);
                 if (is_hit(new_hit)) return new_hit;
                 else continue;
 
@@ -329,6 +329,7 @@ void main() {
     // vert_output.ndc = gl_Position.xy;
 
     gl_Position = screen_covering_quad(gl_VertexID);
+    vert_output.ndc = gl_Position.xy;
 }
 #endif
 
@@ -425,8 +426,8 @@ void main() {
     g_sun_light.dir = mat3(camera.view) * g_sun_world_dir;
     g_sun_light.radiance = camera.sun_radiance.xyz;
 
-    // vec2 ndc = frag_input.ndc;
-    vec2 ndc = (gl_FragCoord.xy / ViewportSize)*2.0 - 1.0;
+    vec2 ndc = frag_input.ndc;
+    // vec2 ndc = (gl_FragCoord.xy / ViewportSize)*2.0 - 1.0;
 
     vec3 ray_origin = u_camera_world_pos;
     vec3 ray = camera_ray(ndc);
@@ -458,7 +459,7 @@ void main() {
     vec3 ambient_light = hit.albedo * ambient_radiance;
     // FragColor = ambient_light;
     FragColor = ambient_light + brdf(hit, R);
-
+    // FragColor = vec3(1.0,0.0,0.0);
 
     // FragColor = direct_light(hit, R) + ambient_light;
 

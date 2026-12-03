@@ -404,7 +404,7 @@ void entity_update(Entity* en, float32 dt) {
         let info = item_infos[en.item_stack.id];
 
         if info.block_id rotate(*en.tr, vec3_unit_y, Pi*dt);
-        else look_at(*en.tr, world_cam.transform.position);
+        else look_at(*en.tr, world_cam.tr.position);
 
         if player_can_recieve_item(en.item_stack)
         if en.cooldown <= 0.0 {
@@ -609,7 +609,7 @@ mat4 get_transform(Physics p) {
 }
 */
 
-void world_draw(DeferredRenderer* R, World* w) {
+void world_draw(World* w) {
 
     list_clear(draw_command_quads.instance_data);
     list_clear(draw_command_cubes.instance_data);

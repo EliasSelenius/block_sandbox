@@ -313,16 +313,8 @@ void reload_sprites() {
 
 void main() {
     grax_init();
-    gizmo_setup();
-    init_draw2d();
 
     world_data = init_world();
-
-    let renderer = deferred_renderer_init();
-    let R = *renderer;
-    R.sun_dir = {1, 0, 0};
-    R.sun_radiance = {5, 5, 5};
-    R.sun_ambient_factor = 0.05;
 
     static_ui = create_layer();
     static_ui_foreground = create_layer();
@@ -363,8 +355,9 @@ void main() {
 
     reload_sprites();
 
-    world_cam.transform.position = {-10, 32, -10};
-    player_en.tr.position = {15, -36, -20};
+    // world_cam.tr.position = {-10, 32, -10};
+    // player_en.tr.position = {15, -36, -20};
+    player_en.tr.position = {100, 32, 100};
 
     init_hotbar(*player_hotbar);
 
@@ -372,7 +365,10 @@ void main() {
         ensure_chunks(player_en.tr.position);
 
         if key_pressed(key_freecam_toggle) {
-            player_en.tr.position = world_cam.transform.position;
+            if is_freecam {
+                player_en.tr.position = world_cam.tr.position;
+                player_en.vel = {};
+            }
             is_freecam = !is_freecam;
         }
 
@@ -401,7 +397,7 @@ void main() {
         }
 
         world_update(*world, dt);
-        draw_frame(R, world_cam);
+        draw_frame(world_cam);
     }
 }
 
@@ -496,8 +492,8 @@ void player_move_input(Entity* en, Camera cam, vec2 input, float input_updown, d
         return 0.0;
     }
 
-    vec3 f = noz(forward(cam.transform) * make_vec(1,0,1));
-    vec3 s = noz(   left(cam.transform) * make_vec(1,0,1));
+    vec3 f = noz(forward(cam.tr) * make_vec(1,0,1));
+    vec3 s = noz(   left(cam.tr) * make_vec(1,0,1));
 
     vec3 movement = noz(f*input.y - s*input.x);
 
@@ -578,13 +574,13 @@ void player_control(float dt) {
         if is_thirdperson {
             camera_orbit_control(*world_cam, player_en.tr.position);
         } else {
-            rotate(*world_cam.transform, left(world_cam.transform), Input.mouse_delta.y * 2.0);
-            rotate(*world_cam.transform, vec3_unit_y,               Input.mouse_delta.x * 2.0);
+            rotate(*world_cam.tr, left(world_cam.tr), Input.mouse_delta.y * 2.0);
+            rotate(*world_cam.tr, vec3_unit_y,               Input.mouse_delta.x * 2.0);
         }
 
         vec2 cursor_pos = cursor_enabled() ? Input.mouse_pos : vec2_zero;
         update_matrices(*world_cam);
-        let o = world_cam.transform.position;
+        let o = world_cam.tr.position;
         let d = camera_ray(world_cam, cursor_pos);
 
         if player.holding_entity {
@@ -608,7 +604,7 @@ void player_control(float dt) {
             Item* item_hand = player_held_item();
             if is_item(@item_hand) {
                 if key_pressed(key_drop_item) {
-                    vec3 look_dir = forward(world_cam.transform); // forward(player_en.tr);
+                    vec3 look_dir = forward(world_cam.tr); // forward(player_en.tr);
                     Item item = {item_hand.id, 1};
                     spawn_item(player_en.tr.position, look_dir*4, item, 3);
 
@@ -637,16 +633,16 @@ void player_control(float dt) {
     }
 
     if key_pressed(Key.P) {
-        vec3 look_dir = forward(world_cam.transform); // forward(player_en.tr);
+        vec3 look_dir = forward(world_cam.tr); // forward(player_en.tr);
         // spawn_entity(player_en.tr.position, look_dir*8);
         spawn_block_entity(player_en.tr.position, look_dir*15, BlockIds.Log);
     }
 
 
-    if !is_thirdperson   player_en.tr.rotation = slerp(0.4, player_en.tr.rotation, world_cam.transform.rotation);
+    if !is_thirdperson   player_en.tr.rotation = slerp(0.4, player_en.tr.rotation, world_cam.tr.rotation);
 
     entity_update(*player_en, dt);
-    if !is_thirdperson  world_cam.transform.position = player_en.tr.position;
+    if !is_thirdperson  world_cam.tr.position = player_en.tr.position;
 }
 
 void item_action(Item* item, float32 dt) {
@@ -655,7 +651,7 @@ void item_action(Item* item, float32 dt) {
 
     vec2 cursor_pos = cursor_enabled() ? Input.mouse_pos : vec2_zero;
     update_matrices(*world_cam);
-    let o = world_cam.transform.position;
+    let o = world_cam.tr.position;
     let d = camera_ray(world_cam, cursor_pos);
 
 
@@ -832,31 +828,7 @@ void fell_tree(ivec3 coord) {
     list_delete(coords);
 }
 
-void draw_frame(DeferredRenderer* R, Camera cam) {
-    glDepthMask(true);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-
-    let time = app.total_run_time / 10.0;
-    // R.sun_dir = noz(make_vec(cosf(time), 0.7, sinf(time)));
-    // R.sun_dir = noz(forward(cam.transform));
-
-    R.sun_dir = noz(make_vec(1,0.7,0.01));
-
-    begin_geometry_pass(R, cam);
-
-    world_draw(R, *world);
-
-    // if false {
-    //     let chunk = last_chunk_interacted_with;
-    //     if chunk {
-    //         if chunk.must_remesh  update_octree(chunk);
-    //         if chunk.octree {
-    //             draw_octree(0, make_vec(chunk.coord*Chunk_Size) + vec3_one*(Chunk_Size/2.0 - 0.5), Chunk_Size, chunk.octree as Octree_Node*);
-    //         }
-    //     }
-    // }
-
+void draw_frame(Camera cam) {
 
     if true { // debug draw
         ivec3 start_coord = world_data.center_chunk_coord - make_ivec3(Render_Radius);
@@ -866,50 +838,56 @@ void draw_frame(DeferredRenderer* R, Camera cam) {
         //     ivec3 coord = start_coord + chunkcor;
         //     float size = Chunk_Size;
         //     vec3 pos = make_vec(coord)*size + vec3_one*(size/2.0 - 0.5);
-        //     float opa = 1.0 - clamp01(dist(pos, cam.transform.position) / (Render_Radius*Chunk_Size));
+        //     float opa = 1.0 - clamp01(dist(pos, cam.tr.position) / (Render_Radius*Chunk_Size));
         //     gizmo_box(pos, vec3_one*size, opacity(Orange, opa));
         // }
 
         // draw_subchunks(world_data.center_chunk_coord);
+
+
+        ivec3 coord = world_data.center_chunk_coord * Chunk_Size;
+
+        // static uint64[..] masks = list_create(sizeof uint64);
+
+        static uint32 masks_bytes = (1 + 64 + 64*64) * sizeof uint64;
+        static uint64* masks = malloc(masks_bytes);
+        static ivec3 masks_chunk_coord = {9999,9999,9999};
+        if !equals(masks_chunk_coord, coord) {
+            masks_chunk_coord = coord;
+            memset(masks, 0, masks_bytes);
+            ocupancy_mask(masks, 0, coord, Chunk_Size);
+        }
+
+        draw_ocupancy_mask(masks, 0, coord, Chunk_Size);
     }
 
-    if false { // rasterized chunks
-        Material_PBR pbr = {
-            albedo = {1,1,1},
-            metallic = 0.1,
-            roughness = 0.1
-        };
 
-        set_depth_mode(DepthTest.Less_Equal, true);
-        set_blend_mode(Blend.Overwrite);
-        set_face_render_mode(Poly.Fill, Poly.Cull);
 
-        // for 0 .. Pool_Size {
-        //     let surface_chunk = *surface_chunk_pool[it];
+    // glDepthMask(true);
+    // glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        //     for 0 .. Chunk_Pool_Size {
-        //         let chunk = *surface_chunk.sub_chunks[it];
+    let time = app.total_run_time / 10.0;
+    // R.sun_dir = noz(make_vec(cosf(time), 0.7, sinf(time)));
+    // R.sun_dir = noz(forward(cam.tr));
+    DirLight sun = {
+        dir = noz(make_vec(1,0.7,0.01)),
+        radiance = {5, 5, 5},
+        ambient_factor = 0.05
+    };
 
-        //         float32 size = Chunk_Size;
-        //         vec3 pos = make_vec(chunk.coord)*size;
+    update_camera_ubo(cam, sun);
+    begin_geometry_pass();
 
-        //         if chunk.must_remesh {
-        //             triangulate_chunk(chunk);
-        //             chunk.must_remesh = false;
-        //         }
+    world_draw(*world);
+    if false   rasterize_chunks();
 
-        //         draw_geometry(R, chunk.db, pbr, *texture_spritesheet, make_mat4(pos, 1));
-        //     }
-        // }
-    }
+    begin_light_pass(sun);
 
-    begin_light_pass(R);
-
-    {
+    if true {
         // ensure_chunkgen_done();
 
         use(shader_voxel_chunk);
-        set_uniform("u_camera_world_pos", world_cam.transform.position);
+        set_uniform("u_camera_world_pos", world_cam.tr.position);
         set_uniform("u_center_chunk_coord", world_data.center_chunk_coord);
         bind_texture2D(texture_spritesheet.gl_handle, 3);
 
@@ -939,5 +917,36 @@ void draw_frame(DeferredRenderer* R, Camera cam) {
     dispatch_layer(*static_ui_foreground, {scale=1} as Transform2D);
 
 
-    end_frame(R);
+    end_frame();
 }
+
+void rasterize_chunks() {
+    Material_PBR pbr = {
+        albedo = {1,1,1},
+        metallic = 0.1,
+        roughness = 0.1
+    };
+
+    set_depth_mode(DepthTest.Less_Equal, true);
+    set_blend_mode(Blend.Overwrite);
+    set_face_render_mode(Poly.Fill, Poly.Cull);
+
+    // for 0 .. Pool_Size {
+    //     let surface_chunk = *surface_chunk_pool[it];
+
+    //     for 0 .. Chunk_Pool_Size {
+    //         let chunk = *surface_chunk.sub_chunks[it];
+
+    //         float32 size = Chunk_Size;
+    //         vec3 pos = make_vec(chunk.coord)*size;
+
+    //         if chunk.must_remesh {
+    //             triangulate_chunk(chunk);
+    //             chunk.must_remesh = false;
+    //         }
+
+    //         draw_geometry(R, chunk.db, pbr, *texture_spritesheet, make_mat4(pos, 1));
+    //     }
+    // }
+}
+
