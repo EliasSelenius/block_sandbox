@@ -173,6 +173,8 @@ struct UI_Slots {
     Inventory* inv;
     UI_Slot* elements;
     uint32 elements_count;
+
+    UI_Rect rect;
 }
 
 struct UI_Inventory_State {
@@ -180,8 +182,6 @@ struct UI_Inventory_State {
     UI_Slots slots_backpack;
     UI_Slots slots_chest;
 
-    UI_Rect rect_hotbar;
-    UI_Rect rect_backpack;
     UI_Rect rect_crafting;
     UI_Rect rect_menu;
 
@@ -209,11 +209,7 @@ Color ui_item_slot_color_border = opacity(Black, 0.9);
 
 
 
-void open_inventory(Inventory* hotbar, backpack, chest) {
-    let state = *ui_inventory_state;
-
-    state.select_slot.item = *state.select_item;
-
+void update_ui_state_rectangles(Inventory* hotbar, backpack) {
     float32 slot_size = 1.2 / 9;
 
     float32 px = 2.0 / app.window_height;
@@ -238,40 +234,16 @@ void open_inventory(Inventory* hotbar, backpack, chest) {
     stat_menu_rect.size = { backpack.cols, 4 } * slot_size;
     stat_menu_rect.center = {0, backpack_rect.center.y + (backpack_rect.size.y + stat_menu_rect.size.y)/2.0 + padding};
 
+    let state = *ui_inventory_state;
+    state.select_slot.item = *state.select_item;
 
+    state.slots_hotbar.inv   = hotbar;
+    state.slots_backpack.inv = backpack;
 
-    prepare_elements(hotbar_rect, *state.slots_hotbar, hotbar);
-    prepare_elements(backpack_rect, *state.slots_backpack, backpack);
-    // prepare_elements(*slots_chest, chest);
-
-    state.rect_hotbar = hotbar_rect;
-    state.rect_backpack = backpack_rect;
-    state.rect_crafting = crafting_rect;
-    state.rect_menu = stat_menu_rect;
-
-}
-
-void prepare_elements(UI_Rect rect, UI_Slots* slots, Inventory* inv) {
-    slots.inv = inv;
-
-    uint32 rows = slots.inv.rows;
-    uint32 cols = slots.inv.cols;
-
-    slots.elements_count = rows*cols;
-    slots.elements = realloc(slots.elements, slots.elements_count * sizeof UI_Slot);
-
-    uint32 index = 0;
-    for y: 0 .. rows  for x: 0 .. cols {
-        UI_Rect slot_rect = grid(rect, rows, cols, x, y);
-
-        UI_Slot slot = {};
-        slot.rect = slot_rect;
-        slot.item = *inv.items[index];
-        slot.last_item_count = slot.item.count;
-
-        slots.elements[index] = slot;
-        index++;
-    }
+    state.slots_hotbar.rect   = hotbar_rect;
+    state.slots_backpack.rect = backpack_rect;
+    state.rect_crafting       = crafting_rect;
+    state.rect_menu           = stat_menu_rect;
 }
 
 void stack_item(UI_Slot* dst, src) {
@@ -304,7 +276,28 @@ void swap(uint32 size, void* a, b) {
 }
 
 void draw_slots(UI_Inventory_State* state, UI_Slots* slots, next, float dt) {
-    float32 px = 2.0 / app.window_height;
+
+    uint32 rows = slots.inv.rows;
+    uint32 cols = slots.inv.cols;
+
+    if slots.elements_count != rows*cols  {
+        slots.elements_count = rows*cols;
+        slots.elements = realloc(slots.elements, slots.elements_count * sizeof UI_Slot);
+
+        for 0 .. slots.elements_count {
+            UI_Slot slot = {};
+            slot.item = *slots.inv.items[it];
+            slots.elements[it] = slot;
+        }
+    }
+
+    uint32 index = 0;
+    for y: 0 .. rows  for x: 0 .. cols {
+        UI_Slot* slot = *slots.elements[index];
+        slot.rect = grid(slots.rect, rows, cols, x, y);
+
+        index++;
+    }
 
     for 0 .. slots.elements_count {
         UI_Slot* slot = *slots.elements[it];
@@ -456,6 +449,9 @@ void draw_item_tooltip(vec2 pos, Item item, float32 time) {
 }
 
 void draw_inventory(float dt) {
+    update_ui_state_rectangles(*player_hotbar, *player_backpack);
+
+
     let state = *ui_inventory_state;
     float32 slot_size = 1.2 / 9;
 
@@ -508,7 +504,6 @@ void draw_inventory(float dt) {
     if select.item.id {
 
         if !hover and !did_craft and mouse_pressed(MouseButton.Left) {
-            update_matrices(*world_cam);
             let o = world_cam.tr.position;
             let d = camera_ray(world_cam, Input.mouse_pos);
 
@@ -523,7 +518,7 @@ void draw_inventory(float dt) {
     }
 }
 
-void init_hotbar(Inventory* hotbar) {
+void set_hotbar_slots_to_bottom(Inventory* hotbar) {
     const hotbar_width = 1.2;
     float32 slot_size = hotbar_width / hotbar.cols;
 
@@ -536,26 +531,28 @@ void init_hotbar(Inventory* hotbar) {
     hotbar_rect.center = {0, -1 + slot_size/2.0 + bottom_padding};
 
     let state = *ui_inventory_state;
-    prepare_elements(hotbar_rect, *state.slots_hotbar, hotbar);
+    state.slots_hotbar.rect = hotbar_rect;
+    state.slots_hotbar.inv = hotbar;
 }
 
 void draw_hotbar(float dt) {
+    set_hotbar_slots_to_bottom(*player_hotbar);
+
     let state = *ui_inventory_state;
+    UI_Slots* slots = *state.slots_hotbar;
+    draw_slots(state, slots, null, dt);
+
 
     uint32 prev_index = hotbar_selected_slot;
     hotbar_selected_slot = (9 + prev_index as int32 - Input.mouse_scroll as int32) as uint32 % 9;
 
-    UI_Slots* slots = *state.slots_hotbar;
-    UI_Slot*  slot = *slots.elements[hotbar_selected_slot];
-
+    UI_Slot* slot = *slots.elements[hotbar_selected_slot];
     slot.hover_t = 1.0;
 
     if prev_index != hotbar_selected_slot {
         static float32 rand_item_offset_scale = 0.2;
         slot.pos = slot.pos + random_unit_vec2() * slot.rect.size.y * rand_item_offset_scale;
     }
-
-    draw_slots(state, slots, null, dt);
 }
 
 bool draw_crafting_menu(UI_Inventory_State* state, float32 slot_size, dt) {

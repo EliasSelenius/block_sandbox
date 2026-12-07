@@ -28,31 +28,6 @@ layout (std430) readonly buffer Textures {
     sampler2D textures[];
 };
 
-// layout (std430) readonly buffer VoxelData {
-//     uint16_t blocks[];
-// };
-
-
-
-// int get_block(ivec3 block_coord) {
-//     int cpsh = Chunk_Pool_Size/2;
-//     ivec3 c = chunk_coord(block_coord) + ivec3(cpsh, 0, cpsh) - u_center_chunk_coord;
-//     int chunk_index = c.x + c.z * Chunk_Pool_Size;
-
-//     ivec3 chunk_pool_dim = ivec3(Chunk_Pool_Size, 1, Chunk_Pool_Size);
-
-//     // negative block_id represent out-of-bounds (no block data)
-//     if (c.x < 0 || c.x >= chunk_pool_dim.x) return -1;
-//     if (c.z < 0 || c.z >= chunk_pool_dim.z) return -2;
-//     if (c.y < 0 || c.y >= chunk_pool_dim.y) return -3;
-
-//     ivec3 local_coord = block_coord - chunk_coord(block_coord) * Chunk_Size;
-//     int local_index = get_index(local_coord);
-
-//     int block_index = chunk_index * Chunk_Block_Count + local_index;
-//     return int(blocks[block_index]);
-// }
-
 
 
 // Fast Voxel Traversal Algorithm: http://www.cse.yorku.ca/~amana/research/grid.pdf
@@ -229,28 +204,28 @@ HitInfo raycast_plane(ivec3 coord, int block_id, vec2 dists, vec3 o, vec3 d, vec
     return hit;
 }
 
+void voxel_raycast(vec3 o, vec3 d) {
+    for (Voxel_Traversal_State state = start_traversal(o, d);
+        state.index < Chunk_Size*2;
+        state = traverse(state)) {
+
+    }
+}
+
 HitInfo raycast(vec3 o, vec3 d, float max_dist) {
     Voxel_Traversal_State state = start_traversal(o, d);
     for (int i = 0; i < Chunk_Size*2; i++) {
         ivec3 prev_coord = state.coord;
         state = traverse(state);
 
-        // if (chunk_coord(prev_coord) != chunk_coord(state.coord)) break;
-        // if (i > 2 && chunk_coord(state.coord) != u_chunk_coord) break;
-
         vec2 dists = travel_distance(state);
-        vec3 hit_pos = o + d * dists.x;
-
         if (dists.x > max_dist) break;
-        // ivec3 local_coord = state.coord % Chunk_Size;
-        // if (min_axis(local_coord) < 0 || max_axis(local_coord) >= Chunk_Size) break;
 
-        // int block_id = get_block(state.coord);
-        // int block_id = sample_block_at_coord(state.coord);
+        vec3 hit_pos = o + d * dists.x;
         int block_id = read_block_at_coord(state.coord);
-
-        if (block_id < 0) break;
         if (block_id == 0) continue;
+
+
 
         vec2 uv;
         vec3 normal;
@@ -285,6 +260,10 @@ HitInfo raycast(vec3 o, vec3 d, float max_dist) {
                 ivec3 inorm = aabb_hit.normal;
                 normal = vec3(inorm);
                 uv = uv_from_inorm(hit_pos, inorm);
+            } break;
+
+            case BlockIds_Glass: {
+
             } break;
 
             default: {

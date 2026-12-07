@@ -85,6 +85,10 @@ void ensure_chunkgen_done() {
 }
 
 void ensure_chunks(vec3 pos) {
+    if world_data.blocks == null {
+        world_data = init_world();
+    }
+
     ivec3 old_center = world_data.center_chunk_coord;
     ivec3 new_center = chunk_coord(pos);
     if equals(new_center, old_center) {
@@ -798,7 +802,7 @@ void draw_occupancy_mask(uint64* masks, uint index, ivec3 coord, int size) {
 }
 
 bool sample_occupancy_mask(uint64* masks, ivec3 coord) {
-    ivec3 cc = chunk_coord(coord)*;
+    ivec3 cc = chunk_coord(coord);
 }
 
 uint32 bit_count(uint8 num) {

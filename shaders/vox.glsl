@@ -27,6 +27,8 @@
 #define BlockIds_Planks        7
 #define BlockIds_Stone_Brick   8
 #define BlockIds_Grass         9
+#define BlockIds_Glass         10
+
 
 int get_index(ivec3 v, int size) {
     return v.z*size*size  +  v.y*size  +  v.x;

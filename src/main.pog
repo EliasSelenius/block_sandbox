@@ -111,6 +111,8 @@ BlockInfo[] block_infos = {
     {"Planks",       "planks.bmp",      max_hp = 30, drops={{.Axe,     .Planks}                         }},
     {"Stone Brick",  "stone_brick.bmp", max_hp = 30, drops={{.Pickaxe, .Stone_Brick}                    }},
     {"Grass",        "grass.bmp",       max_hp = 4,  drops={{.Any,     .Grass}                          }},
+    {"Glass",        null,              max_hp = 20, drops={{.Any,     .Glass}                          }},
+
 };
 
 enum BlockIds {
@@ -124,6 +126,7 @@ enum BlockIds {
     Planks;
     Stone_Brick;
     Grass;
+    Glass;
 }
 
 
@@ -168,6 +171,7 @@ ItemInfo[] item_infos = {
     {"Planks",       block_id = BlockIds.Planks,          max_stack_count = 32 },
     {"Stone Brick",  block_id = BlockIds.Stone_Brick,     max_stack_count = 32 },
     {"Grass",        block_id = BlockIds.Grass,           max_stack_count = 32 },
+    {"Glass",        block_id = BlockIds.Glass,           max_stack_count = 32 },
 
     {"Flint Hatchet", sprite_index = 0, tool = .Axe,      max_stack_count = 1, max_durability=500},
     {"Wood Shovel",   sprite_index = 1, tool = .Shovel,   max_stack_count = 1, max_durability=500},
@@ -193,6 +197,7 @@ enum ItemIds {
     Planks;
     Stone_Brick;
     Grass;
+    Glass;
 
     Flint_Hatchet;
     Wood_Shovel;
@@ -280,13 +285,11 @@ void reload_sprites() {
 
     for uint32 it: 0 .. block_infos.length {
         let bi = *block_infos[it];
-        if bi.image_file_name {
-            bi.sprite.tex = *texture_spritesheet;
 
-            float32 f = Block_Pixel_Size as float32 / spritesheet.width;
-            bi.sprite.uv_offset = make_vec(it % ss_size, it / ss_size) * f;
-            bi.sprite.uv_scale = {f,f};
-        }
+        float32 f = Block_Pixel_Size as float32 / spritesheet.width;
+        bi.sprite.tex = *texture_spritesheet;
+        bi.sprite.uv_offset = make_vec(it % ss_size, it / ss_size) * f;
+        bi.sprite.uv_scale = {f,f};
     }
 
 
@@ -313,8 +316,6 @@ void reload_sprites() {
 
 void main() {
     grax_init();
-
-    world_data = init_world();
 
     static_ui = create_layer();
     static_ui_foreground = create_layer();
@@ -359,8 +360,6 @@ void main() {
     // player_en.tr.position = {15, -36, -20};
     player_en.tr.position = {100, 32, 100};
 
-    init_hotbar(*player_hotbar);
-
     while grax_loop() {
         ensure_chunks(player_en.tr.position);
 
@@ -373,13 +372,7 @@ void main() {
         }
 
         if key_pressed('R') {
-            shader_reload(Shaders.gpass);
-            shader_reload(Shaders.default2d);
-            shader_reload(Shaders.ui);
-            shader_reload(shader_voxel_chunk);
-            shader_reload(Shaders.dirlight);
-            shader_reload(shader_chunkgen);
-
+            reload_all_shaders();
             reload_sprites();
         }
 
@@ -536,13 +529,7 @@ void player_control(float dt) {
     }
 
     if key_pressed(key_open_inventory) {
-        if player_backpack_open {
-            player_backpack_open = false;
-            init_hotbar(*player_hotbar);
-        } else {
-            player_backpack_open = true;
-            open_inventory(*player_hotbar, *player_backpack, null);
-        }
+        player_backpack_open = !player_backpack_open;
     }
 
     if key_pressed(key_toggle_flight) {
@@ -575,11 +562,10 @@ void player_control(float dt) {
             camera_orbit_control(*world_cam, player_en.tr.position);
         } else {
             rotate(*world_cam.tr, left(world_cam.tr), Input.mouse_delta.y * 2.0);
-            rotate(*world_cam.tr, vec3_unit_y,               Input.mouse_delta.x * 2.0);
+            rotate(*world_cam.tr, vec3_unit_y,        Input.mouse_delta.x * 2.0);
         }
 
         vec2 cursor_pos = cursor_enabled() ? Input.mouse_pos : vec2_zero;
-        update_matrices(*world_cam);
         let o = world_cam.tr.position;
         let d = camera_ray(world_cam, cursor_pos);
 
@@ -650,7 +636,6 @@ void item_action(Item* item, float32 dt) {
     ItemInfo item_info = item_infos[item.id];
 
     vec2 cursor_pos = cursor_enabled() ? Input.mouse_pos : vec2_zero;
-    update_matrices(*world_cam);
     let o = world_cam.tr.position;
     let d = camera_ray(world_cam, cursor_pos);
 
@@ -855,10 +840,10 @@ void draw_frame(Camera cam) {
         if !equals(masks_chunk_coord, coord) {
             masks_chunk_coord = coord;
             memset(masks, 0, masks_bytes);
-            ocupancy_mask(masks, 0, coord, Chunk_Size);
+            occupancy_mask(masks, 0, coord, Chunk_Size);
         }
 
-        draw_ocupancy_mask(masks, 0, coord, Chunk_Size);
+        // draw_occupancy_mask(masks, 0, coord, Chunk_Size);
     }
 
 
@@ -910,6 +895,17 @@ void draw_frame(Camera cam) {
         draw_screen_quad();
     }
 
+    let fbo_hdr = get_hdr_buffer();
+    uint32 hdr = fbo_hdr.textures[0];
+    static uint32 dualkawase_blur_iterations = 3;
+
+    uint32 blur = dualkawase_blur_iterations;
+
+    if !player_backpack_open {
+        blur = 0;
+    }
+
+    dualkawase_blur(hdr, blur);
 
     gizmo_dispatch();
     dispatch_layer(*static_ui, {scale=1} as Transform2D);
