@@ -171,10 +171,11 @@ uint32 z_order_index(ivec3 coord) {
 
 uint32 z_order_index(uint32 x, y, z) {
     uint32 morton = 0;
-    for 0 .. 32 {  // Enough for most practical sizes
-        morton |= ((x & (1 << it)) << (2 * it)) |
-                  ((y & (1 << it)) << (2 * it + 1)) |
-                  ((z & (1 << it)) << (2 * it + 2));
+    for 0 .. 32 {
+        uint32 m = 1 << it;
+        morton |= (x&m) << (2 * it + 0);
+        morton |= (y&m) << (2 * it + 1);
+        morton |= (z&m) << (2 * it + 2);
     }
     return morton;
 }

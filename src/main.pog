@@ -897,12 +897,18 @@ void draw_frame(Camera cam) {
 
     let fbo_hdr = get_hdr_buffer();
     uint32 hdr = fbo_hdr.textures[0];
-    static uint32 dualkawase_blur_iterations = 3;
+    static float blur_amount = 0.0;
+    float blur = 0;
 
-    uint32 blur = dualkawase_blur_iterations;
+    if player_backpack_open {
+        if key_pressed(Key.page_down) or key_pressed(Key.page_up)
+            blur_amount += key_axis(Key.page_down, Key.page_up) * 0.05;
 
-    if !player_backpack_open {
-        blur = 0;
+        // draw_text(make_vec(-1, 0), 0.1, to_string(blur_amount), White);
+        float_slider(make_vec(-1, 0), 0.1, *blur_amount);
+        blur_amount = clamp01(blur_amount);
+
+        blur = blur_amount;
     }
 
     dualkawase_blur(hdr, blur);
